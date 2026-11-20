@@ -1,5 +1,10 @@
 # Centralized Monitoring Platform — Architecture & Build Plan
 
+This document describes the architecture and the original build order. For the
+current state of the implementation, see [01-GETTING-STARTED.md](01-GETTING-STARTED.md)
+and [02-API-REFERENCE.md](02-API-REFERENCE.md). The feature documents under
+`documentation/` are the original design specs.
+
 ## Build Order
 
 ```
@@ -57,12 +62,15 @@ implementation/
 │   └── wireguard/
 ├── sdk/              # TypeScript client SDK
 │   ├── src/
+│   ├── examples/
 │   ├── package.json
 │   └── README.md
-├── scripts/          # Backup, restore
+├── scripts/          # Operations helpers
+│   ├── deploy.sh
 │   ├── backup.sh
-│   └── restore.sh
-└── .gitignore
+│   ├── restore.sh
+│   └── peer-provision.sh
+└── .env.example
 ```
 
 ## Key Architectural Decisions
