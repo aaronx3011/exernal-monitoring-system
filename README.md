@@ -158,7 +158,7 @@ Verified against the code and a local run:
 - Scheduled and on-demand HTTP probing with latency, uptime, and body/status matching.
 - Flap suppression (three consecutive failures/successes) before a state change.
 - k6 load-test definitions, manual runs, scheduled runs, history, and comparison.
-- Alert rules, silences, an audit-backed alert timeline, and webhook delivery with retries.
+- Alert-rule CRUD, silences, and test webhook delivery (automatic evaluation is not wired yet).
 - Dashboard pages for login, fleet overview, app registration/detail, tests, alerts, and settings.
 - Live probe updates over Socket.IO.
 - Grafana dashboards and data sources provisioned as code.
@@ -287,6 +287,9 @@ Add `-v` only if you intend to delete the database volumes.
 - **Prometheus scrape targets are static and empty.** Registration does not
   generate scrape configuration yet.
 - **`POST /tests/:id/abort` looks up a run id.** Passing a test id returns 404.
+- **Alert evaluation is not wired.** Rules can be created and test webhooks sent,
+  but nothing calls the evaluator, so the alert timeline stays empty; the
+  Settings "Save" webhook button is a stub (task #426).
 - **No API unit tests.** Only `test/app.e2e-spec.ts` exists.
 - Change every default credential in `.env` before exposing the stack.
 

@@ -233,7 +233,7 @@ implementation/
 | Connectivity check | Implemented | `POST /applications/:id/check-connectivity` |
 | Scheduled outbound probing | Implemented | `GET/PATCH /probing/:appId/config` |
 | k6 load tests (manual + cron) | Implemented | `POST /tests`, `POST /tests/:id/run` |
-| Alert rules and webhook delivery | Implemented | `POST /alert-rules` |
+| Alert rules and test webhook | Partial — automatic evaluation not wired | `POST /alert-rules`, `POST /notifications/test` |
 | Dashboard and live probe events | Implemented | Vite at `:5173`, Socket.IO |
 | Grafana dashboards and data sources | Provisioned | <http://localhost:3001> |
 | SDK | Implemented, path bug | See the SDK section below |

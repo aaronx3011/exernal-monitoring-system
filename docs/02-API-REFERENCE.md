@@ -363,6 +363,11 @@ Webhook delivery retries up to 5 times with exponential backoff (1s, 2s, 4s,
 8s, 16s) and logs each attempt to the audit log. Notifications are throttled to
 one per application/severity per minute.
 
+> **Not wired yet:** `evaluateRules()` and `dispatch()` have no callers, so probe
+> and test state changes do not create alerts or send webhooks automatically.
+> Rule CRUD and `POST /notifications/test` work; `GET /alerts` stays empty until
+> evaluation is wired (task #426).
+
 ## Dashboard
 
 ### `GET /dashboard/stats`
