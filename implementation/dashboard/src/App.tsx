@@ -5,6 +5,7 @@ import { useAuth } from '@/lib/auth'
 import AppLayout from '@/components/layout/AppLayout'
 import LoginPage from '@/pages/LoginPage'
 import FleetOverview from '@/pages/FleetOverview'
+import MachineDetail from '@/pages/MachineDetail'
 import RegisterApp from '@/pages/RegisterApp'
 import AppDetail from '@/pages/AppDetail'
 import TestsPage from '@/pages/TestsPage'
@@ -33,6 +34,7 @@ function AppRoutes() {
         }
       >
         <Route index element={<FleetOverview />} />
+        <Route path="machines/:name" element={<MachineDetail />} />
         <Route path="register" element={<RegisterApp />} />
         <Route path="apps/:id" element={<AppDetail />} />
         <Route path="tests" element={<TestsPage />} />

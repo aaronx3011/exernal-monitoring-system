@@ -27,7 +27,7 @@ import { cn } from '@/lib/utils'
 import { useProbingStatus } from '@/lib/socket'
 
 const navItems = [
-  { path: '/', label: 'Fleet', icon: Activity },
+  { path: '/', label: 'Machines', icon: Activity },
   { path: '/register', label: 'Register', icon: Cpu },
   { path: '/tests', label: 'Tests', icon: TestTube2 },
   { path: '/alerts', label: 'Alerts', icon: Bell },
@@ -69,7 +69,9 @@ export default function AppLayout() {
         {navItems.map((item) => {
           const Icon = item.icon
           const isActive = location.pathname === item.path ||
-            (item.path !== '/' && location.pathname.startsWith(item.path))
+            (item.path === '/'
+              ? /^\/(machines|apps)\//.test(location.pathname)
+              : location.pathname.startsWith(item.path))
           return (
             <Link
               key={item.path}

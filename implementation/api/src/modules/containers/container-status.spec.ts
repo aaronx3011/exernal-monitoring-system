@@ -1,4 +1,4 @@
-import { isProbeable, shouldRegister, statusOf } from './container-status';
+import { endpointOk, healthSource, isProbeable, shouldRegister, statusOf } from './container-status';
 
 describe('container status', () => {
   it.each([
@@ -18,6 +18,18 @@ describe('container status', () => {
     expect(shouldRegister({ state: 'running', created: 0 }, 1000)).toBe(true);
     expect(shouldRegister({ state: 'running', created: 950 }, 1000)).toBe(false);
     expect(shouldRegister({ state: 'exited', created: 0 }, 1000)).toBe(false);
+  });
+
+  it('accepts success and redirects from an endpoint, nothing else', () => {
+    expect([200, 204, 302, 399].every(endpointOk)).toBe(true);
+    expect([101, 400, 401, 404, 500, 502].some(endpointOk)).toBe(false);
+  });
+
+  it('prefers the endpoint, then Docker, then just running', () => {
+    expect(healthSource('https://a.example', 'unhealthy')).toBe('endpoint');
+    expect(healthSource(null, 'healthy')).toBe('docker');
+    expect(healthSource(null, 'none')).toBe('running');
+    expect(healthSource(null)).toBe('running');
   });
 
   it('never probes machines or containers', () => {

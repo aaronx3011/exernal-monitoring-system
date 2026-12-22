@@ -52,6 +52,9 @@ export class Application {
   @Column({ name: 'private_endpoint', type: 'varchar', length: 2048, nullable: true })
   privateEndpoint!: string | null;
 
+  @Column({ name: 'health_url', type: 'varchar', length: 2048, nullable: true })
+  healthUrl!: string | null;
+
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt!: Date;
 
