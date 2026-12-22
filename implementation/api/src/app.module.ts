@@ -11,6 +11,7 @@ import { IngestionModule } from './modules/ingestion/ingestion.module';
 import { ProbingModule } from './modules/probing/probing.module';
 import { TestingModule } from './modules/testing/testing.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
+import { ContainersModule } from './modules/containers/containers.module';
 import { HealthController } from './health.controller';
 
 @Module({
@@ -75,6 +76,7 @@ import { HealthController } from './health.controller';
     ProbingModule,
     TestingModule,
     NotificationsModule,
+    ContainersModule,
   ],
   controllers: [HealthController],
 })

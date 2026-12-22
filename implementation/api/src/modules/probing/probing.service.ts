@@ -1,4 +1,4 @@
-import { Injectable, Inject, Logger, NotFoundException, OnModuleInit } from '@nestjs/common';
+import { BadRequestException, Injectable, Inject, Logger, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { ProbingGateway } from './probing.gateway';
 import { InjectQueue } from '@nestjs/bullmq';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -11,6 +11,7 @@ import { AuditLog } from '../storage/entities/audit-log.entity';
 import { validateTargetUrl } from '../../common/middleware/ssrf-protection.middleware';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
+import { isProbeable } from '../containers/container-status';
 import { ProbeConfigDto } from './dto/probe-config.dto';
 
 export interface ProbeResult {
@@ -45,7 +46,7 @@ export class ProbingService implements OnModuleInit {
   }
 
   async scheduleProbes() {
-    const apps = await this.appRepository.find({ where: { status: 'active' } });
+    const apps = (await this.appRepository.find({ where: { status: 'active' } })).filter((a) => isProbeable(a.baseUrl));
 
     for (const app of apps) {
       const interval = await this.redis.get(`probe:interval:${app.id}`);
@@ -79,6 +80,8 @@ export class ProbingService implements OnModuleInit {
   async updateProbeConfig(appId: string, orgId: string, dto: ProbeConfigDto) {
     const app = await this.appRepository.findOne({ where: { id: appId, orgId } });
     if (!app) throw new NotFoundException('Application not found');
+
+    if (!isProbeable(app.baseUrl)) throw new BadRequestException('Pulse reports this app; it has no web address to probe');
 
     if (dto.interval_s) await this.redis.set(`probe:interval:${appId}`, String(dto.interval_s));
     if (dto.method) await this.redis.set(`probe:method:${appId}`, dto.method);
@@ -222,6 +225,8 @@ export class ProbingService implements OnModuleInit {
   async triggerProbeNow(appId: string, orgId: string) {
     const app = await this.appRepository.findOne({ where: { id: appId, orgId } });
     if (!app) throw new NotFoundException('Application not found');
+
+    if (!isProbeable(app.baseUrl)) throw new BadRequestException('Pulse reports this app; it has no web address to probe');
 
     const result = await this.executeProbe(appId);
     await this.storeProbeResult(appId, result);

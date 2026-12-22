@@ -2,6 +2,13 @@
 
 Lightweight TypeScript client SDK for the Centralized Monitoring Platform. Push heartbeats, metrics, and events from your Node.js application with zero production dependencies.
 
+> **Compatibility note (SDK 1.0.0):** the client posts to `/api/v1/heartbeat`,
+> `/api/v1/metrics`, and `/api/v1/events`. This repository's API serves
+> `/api/v1/ingest/heartbeat`, `/api/v1/ingest/metrics`, and `/api/v1/ingest/events`,
+> so requests currently return `404`. Use the HTTP API directly until the SDK
+> path fix lands (tracked as task #420), or put a proxy in front that rewrites
+> the paths.
+
 ## Features
 
 - **Heartbeats** — automatic periodic health signals with app version and uptime
@@ -97,10 +104,14 @@ Immediately send all buffered metrics and events to the hub.
 
 ## Configuration Options
 
-| Environment Variable | SDK Option | Description |
-|---------------------|------------|-------------|
-| `MONITORING_URL` | `baseUrl` | Hub API URL |
-| `MONITORING_API_KEY` | `apiKey` | Authentication key |
+The client is configured through constructor options only; it does not read
+environment variables itself. These variable names are a useful convention for
+your own bootstrap code.
+
+| Suggested environment variable | SDK option | Description |
+|-------------------------------|------------|-------------|
+| `MONITORING_URL` | `baseUrl` | Hub origin, e.g. `https://app.example.com` |
+| `MONITORING_API_KEY` | `apiKey` | Application key (`mk_...`) |
 | `MONITORING_APP_VERSION` | `appVersion` | Application version |
 
 ## Metric Naming Conventions
@@ -147,7 +158,7 @@ try {
 ```typescript
 const monitor = new MonitoringClient({
   baseUrl: 'https://hub.example.com',
-  apiKey: 'sk-xxx',
+  apiKey: 'mk_xxx_yyy',
 });
 
 monitor.start();
@@ -164,7 +175,7 @@ import { MonitoringClient } from 'monitoring-agent-sdk';
 
 const monitor = new MonitoringClient({
   baseUrl: 'https://hub.example.com',
-  apiKey: 'sk-xxx',
+  apiKey: 'mk_xxx_yyy',
 });
 
 // Counter
@@ -221,51 +232,39 @@ process.on('SIGTERM', async () => {
 
 ## Integration Recipes
 
-### Node Exporter sidecar
+> The Prometheus and Uptime Kuma recipes below are **not implemented end to end
+> in this repository yet**. Prometheus scrape targets are static and empty, the
+> hub has no Prometheus remote-write endpoint, and application events are stored
+> in TimescaleDB rather than Loki. The only supported push path today is the
+> ingestion API described in [../../docs/02-API-REFERENCE.md](../../docs/02-API-REFERENCE.md).
+
+### Node Exporter sidecar (planned)
 
 For apps running on bare metal or VMs, run the [Prometheus Node Exporter](https://prometheus.io/docs/guides/node-exporter/) alongside your app:
 
 ```bash
-# Run the exporter (default port 9100)
 node_exporter --web.listen-address=":9100"
-
-# Configure the hub to scrape this endpoint from the exporter
-# The hub will pull node metrics (CPU, memory, disk, network) at the configured interval
 ```
 
-### Prometheus federation pattern
+Registry-driven scraping of that endpoint is not wired yet; adding a target to
+`implementation/docker/prometheus/prometheus.yml` is currently a manual step.
 
-If your app already exposes a Prometheus metrics endpoint, configure the hub to scrape it via federation:
+### Prometheus federation pattern (planned)
 
-```yaml
-# hub scrape configuration
-scrape_configs:
-  - job_name: 'app-federated'
-    scrape_interval: 15s
-    metrics_path: '/metrics'
-    scheme: https
-    static_configs:
-      - targets: ['app.internal:9090']
-```
-
-The hub's Prometheus-compatible ingestion endpoint can also be used as a `remote_write` target:
-
-```yaml
-remote_write:
-  - url: 'https://hub.your-org.com/api/v1/prometheus/remote/write'
-    authorization:
-      credentials: 'sk-xxx'
-```
+Federating app-side Prometheus servers into the hub is specified in
+`documentation/F8-observability-integration.md` but not implemented. There is no
+`/api/v1/prometheus/remote/write` endpoint.
 
 ### Uptime Kuma webhook
 
-Configure [Uptime Kuma](https://github.com/louislam/uptime-kuma) to push heartbeats to the hub:
+Configure [Uptime Kuma](https://github.com/louislam/uptime-kuma) to push a
+heartbeat to the ingestion endpoint:
 
 1. Create a **Monitor** → type **HTTP(s)**
-2. URL: `https://hub.your-org.com/api/v1/heartbeat`
+2. URL: `https://hub.your-org.com/api/v1/ingest/heartbeat`
 3. Request Method: `POST`
 4. Headers:
-   - `Authorization: Bearer sk-xxx`
+   - `Authorization: Bearer mk_<prefix>_<secret>` (an application API key)
    - `Content-Type: application/json`
 5. Body (JSON):
    ```json

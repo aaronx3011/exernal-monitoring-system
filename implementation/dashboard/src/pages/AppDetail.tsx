@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { Link, useParams, useNavigate } from 'react-router-dom'
+import { HealthCheckCard } from '@/components/HealthCheckCard'
 import {
-  ExternalLink, Play, RefreshCw, Key, Settings as SettingsIcon,
+  ArrowLeft, ExternalLink, Play, RefreshCw, Key, Settings as SettingsIcon,
   FlaskConical, BarChart3, FileText, Activity, Globe,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -21,6 +22,7 @@ interface AppData {
   name: string
   baseUrl: string
   healthPath: string
+  healthUrl: string | null
   status: string
   environment: string
   tags: string[]
@@ -79,6 +81,7 @@ export default function AppDetail() {
         name: appData.name,
         baseUrl: appData.baseUrl,
         healthPath: appData.healthPath,
+        healthUrl: appData.healthUrl ?? null,
         status: appData.status || 'unknown',
         environment: appData.environment || 'unknown',
         tags: appData.tags || [],
@@ -121,7 +124,7 @@ export default function AppDetail() {
       return
     }
     fetchMetrics()
-    metricsIntervalRef.current = setInterval(fetchMetrics, 1000)
+    metricsIntervalRef.current = setInterval(fetchMetrics, 15000)
     return () => {
       if (metricsIntervalRef.current) clearInterval(metricsIntervalRef.current)
     }
@@ -212,10 +215,18 @@ export default function AppDetail() {
   }
 
   const statusVariant = app.status === 'active' ? 'success' : app.status === 'degraded' ? 'warning' : app.status === 'down' ? 'danger' : 'default'
+  const isContainer = app.baseUrl.startsWith('docker://')
+  const reportedByPulse = !/^https?:/i.test(app.baseUrl)
   const healthUrl = `${app.baseUrl.replace(/\/$/, '')}/${app.healthPath.replace(/^\//, '')}`
 
   return (
     <div className="space-y-6">
+      <Link
+        to={isContainer ? `/machines/${encodeURIComponent(app.environment)}` : '/'}
+        className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+      >
+        <ArrowLeft className="h-4 w-4" /> {isContainer ? app.environment : 'Machines'}
+      </Link>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
           <div>
@@ -225,7 +236,7 @@ export default function AppDetail() {
               <Badge variant="outline">{app.environment}</Badge>
             </div>
             <div className="flex items-center gap-2 mt-1 text-sm text-muted-foreground">
-              <a
+              {reportedByPulse ? <span>{app.healthUrl ? `Health check: ${app.healthUrl}` : isContainer ? 'Health check: Docker' : 'Reported by Pulse'}</span> : <a
                 href={healthUrl}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -234,7 +245,7 @@ export default function AppDetail() {
                 <Globe className="h-3.5 w-3.5" />
                 {healthUrl}
                 <ExternalLink className="h-3 w-3" />
-              </a>
+              </a>}
             </div>
           </div>
         </div>
@@ -242,10 +253,10 @@ export default function AppDetail() {
           <Button variant="outline" size="sm" onClick={fetchApp}>
             <RefreshCw className="h-3.5 w-3.5 mr-1.5" /> Refresh
           </Button>
-          <Button size="sm" onClick={handleProbeNow} disabled={probeRunning}>
+          {!reportedByPulse && <Button size="sm" onClick={handleProbeNow} disabled={probeRunning}>
             <Play className="h-3.5 w-3.5 mr-1.5" />
             {probeRunning ? 'Probing...' : 'Probe Now'}
-          </Button>
+          </Button>}
         </div>
       </div>
 
@@ -279,7 +290,7 @@ export default function AppDetail() {
               <CardContent>
                 <div className="flex items-center gap-2">
                   <Globe className="h-5 w-5 text-muted-foreground shrink-0" />
-                  <code className="text-xs break-all">{app.healthPath}</code>
+                  <code className="text-xs break-all">{app.healthUrl ?? (reportedByPulse ? app.baseUrl : app.healthPath)}</code>
                 </div>
               </CardContent>
             </Card>
@@ -378,7 +389,7 @@ export default function AppDetail() {
                   const sorted = [...Object.entries(grouped)].sort((a, b) => a[0].localeCompare(b[0]))
                   return sorted.map(([name, points]) => {
                     const chartData = points.sort((a, b) => new Date(a.time).getTime() - new Date(b.time).getTime())
-                    const unit = name === 'cpu_usage_percent' || name === 'memory_usage_percent' ? '%' : name === 'probe_latency_ms' ? 'ms' : ''
+                    const unit = name === 'cpu_usage_percent' || name === 'memory_usage_percent' || name === 'container_cpu_percent' ? '%' : name === 'container_memory_mb' ? 'MB' : name === 'probe_latency_ms' ? 'ms' : ''
                     return (
                       <div key={name} className="mb-6">
                         <h4 className="text-sm font-medium mb-2 capitalize">{name.replace(/_/g, ' ')}{unit && <span className="text-muted-foreground"> ({unit})</span>}</h4>
@@ -506,7 +517,8 @@ export default function AppDetail() {
         </Dialog>
 
         <TabsContent value="settings" className="space-y-4">
-          <Card>
+          {isContainer && <HealthCheckCard key={app.healthUrl} appId={app.id} healthUrl={app.healthUrl} onSaved={fetchApp} />}
+          {!reportedByPulse && <Card>
             <CardHeader>
               <CardTitle>Probe Configuration</CardTitle>
               <CardDescription>Configure how probes check this application</CardDescription>
@@ -523,7 +535,7 @@ export default function AppDetail() {
                 </div>
               </div>
             </CardContent>
-          </Card>
+          </Card>}
           <Card>
             <CardHeader>
               <CardTitle>Notifications</CardTitle>

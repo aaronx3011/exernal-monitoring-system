@@ -1,7 +1,10 @@
 # Centralized Monitoring Platform — Master Backlog
 
 > **Audience:** Engineering team
-> **Status:** Greenfield (nothing built yet)
+> **Status:** Historical design backlog — the platform is now implemented; this
+> file records the original plan and is not a statement of current behaviour.
+> See [../README.md](../README.md) and [../docs/02-API-REFERENCE.md](../docs/02-API-REFERENCE.md)
+> for the current state.
 > **Last updated:** 2026-05-31
 
 ---
@@ -65,18 +68,18 @@ A strong VPS on a cloud provider, fronted by **nginx** for TLS termination and d
 
 | # | Feature | File | Primary Eng | Priority |
 |---|---------|------|-------------|----------|
-| F1 | Core Platform, Gateway & Infra Foundation | [features/F1-core-platform-and-infra.md](features/F1-core-platform-and-infra.md) | Backend, DevOps | P0 |
-| F2 | Application Registration & API Key Management | [features/F2-registration-and-api-keys.md](features/F2-registration-and-api-keys.md) | Backend, Frontend | P0 |
-| F3 | Inbound Ingestion (status, usage, availability) | [features/F3-inbound-ingestion.md](features/F3-inbound-ingestion.md) | Backend, Data | P0 |
-| F4 | Outbound Probing & Active Health Checks | [features/F4-outbound-probing.md](features/F4-outbound-probing.md) | Backend, DevOps | P0 |
-| F5 | WireGuard Connectivity to Private Apps | [features/F5-wireguard-connectivity.md](features/F5-wireguard-connectivity.md) | DevOps/Network, Backend | P0 |
-| F6 | k6 Load-Testing Engine (scheduled + on-demand) | [features/F6-k6-testing-engine.md](features/F6-k6-testing-engine.md) | Backend, DevOps | P1 |
-| F7 | Centralized Logs & Metrics Storage | [features/F7-logs-and-metrics-storage.md](features/F7-logs-and-metrics-storage.md) | Data, Backend | P0 |
-| F8 | Observability Stack Integration (Kuma/Prom/Grafana/Node Exporter) | [features/F8-observability-integration.md](features/F8-observability-integration.md) | DevOps, Data | P1 |
-| F9 | Dashboard & Visualization (React UI) | [features/F9-dashboard-ui.md](features/F9-dashboard-ui.md) | Frontend, Design | P0 |
-| F10 | Notifications & Alerting | [features/F10-notifications-and-alerting.md](features/F10-notifications-and-alerting.md) | Backend | P1 |
-| F11 | Security, Auth & Multi-tenancy | [features/F11-security-and-auth.md](features/F11-security-and-auth.md) | Backend, Security | P0 |
-| F12 | Agent / SDK for Monitored Apps | [features/F12-agent-sdk.md](features/F12-agent-sdk.md) | Backend, DevRel | P1 |
+| F1 | Core Platform, Gateway & Infra Foundation | [F1-core-platform-and-infra.md](F1-core-platform-and-infra.md) | Backend, DevOps | P0 |
+| F2 | Application Registration & API Key Management | [F2-registration-and-api-keys.md](F2-registration-and-api-keys.md) | Backend, Frontend | P0 |
+| F3 | Inbound Ingestion (status, usage, availability) | [F3-inbound-ingestion.md](F3-inbound-ingestion.md) | Backend, Data | P0 |
+| F4 | Outbound Probing & Active Health Checks | [F4-outbound-probing.md](F4-outbound-probing.md) | Backend, DevOps | P0 |
+| F5 | WireGuard Connectivity to Private Apps | [F5-wireguard-connectivity.md](F5-wireguard-connectivity.md) | DevOps/Network, Backend | P0 |
+| F6 | k6 Load-Testing Engine (scheduled + on-demand) | [F6-k6-testing-engine.md](F6-k6-testing-engine.md) | Backend, DevOps | P1 |
+| F7 | Centralized Logs & Metrics Storage | [F7-logs-and-metrics-storage.md](F7-logs-and-metrics-storage.md) | Data, Backend | P0 |
+| F8 | Observability Stack Integration (Kuma/Prom/Grafana/Node Exporter) | [F8-observability-integration.md](F8-observability-integration.md) | DevOps, Data | P1 |
+| F9 | Dashboard & Visualization (React UI) | [F9-dashboard-ui.md](F9-dashboard-ui.md) | Frontend, Design | P0 |
+| F10 | Notifications & Alerting | [F10-notifications-and-alerting.md](F10-notifications-and-alerting.md) | Backend | P1 |
+| F11 | Security, Auth & Multi-tenancy | [F11-security-and-auth.md](F11-security-and-auth.md) | Backend, Security | P0 |
+| F12 | Agent / SDK for Monitored Apps | [F12-agent-sdk.md](F12-agent-sdk.md) | Backend, DevRel | P1 |
 
 ---
 
