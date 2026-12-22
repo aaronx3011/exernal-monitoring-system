@@ -1,0 +1,98 @@
+# Small-server setup (about 400 MB): API, dashboard, one TimescaleDB, Redis.
+# One database holds both the app tables and the metrics.
+# Left out on purpose: Grafana, Loki and Prometheus (memory), and the Docker
+# socket on the API (it would give a public web app root on this server), so
+# k6 tests and the log explorer do not work here.
+name: monitoring
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+services:
+  api:
+    image: monitoring-api:${TAG:?set TAG}
+    env_file: [.env]
+    environment:
+      NODE_ENV: production
+      DB_HOST: timescaledb
+      TIMESCALE_HOST: timescaledb
+      REDIS_HOST: redis
+      ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-false}
+      NODE_OPTIONS: --max-old-space-size=160
+    depends_on:
+      timescaledb: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/v1/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    mem_limit: 260m
+    networks: [internal]
+    restart: unless-stopped
+    logging: *logging
+
+  dashboard:
+    image: monitoring-dashboard:${TAG}
+    container_name: monitoring-dashboard
+    depends_on: [api]
+    mem_limit: 32m
+    networks: [internal, proxy]
+    restart: unless-stopped
+    logging: *logging
+
+  timescaledb:
+    image: timescale/timescaledb:2.32.1-pg16
+    env_file: [.env]
+    environment:
+      TIMESCALEDB_TELEMETRY: "off"
+      NO_TS_TUNE: "true"
+    command:
+      - postgres
+      - -cshared_preload_libraries=timescaledb
+      - -cshared_buffers=48MB
+      - -cwork_mem=2MB
+      - -cmaintenance_work_mem=32MB
+      - -cmax_connections=40
+      - -cmax_worker_processes=6
+      - -cmax_parallel_workers=0
+      - -cmax_parallel_workers_per_gather=0
+      - -ctimescaledb.max_background_workers=2
+    volumes: [timescaledb_data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "monitor", "-d", "monitoring"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    mem_limit: 200m
+    networks: [internal]
+    restart: unless-stopped
+    logging: *logging
+
+  redis:
+    image: redis:7-alpine
+    # BullMQ needs noeviction: queued jobs must never be dropped silently.
+    command: [redis-server, --appendonly, "yes", --maxmemory, 32mb, --maxmemory-policy, noeviction]
+    volumes: [redis_data:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    mem_limit: 64m
+    networks: [internal]
+    restart: unless-stopped
+    logging: *logging
+
+networks:
+  internal:
+  proxy:
+    external: true
+    name: ${PROXY_NETWORK:-wireguard_default}
+
+volumes:
+  timescaledb_data:
+  redis_data:

@@ -1,7 +1,7 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
-  Search, Filter, ArrowUpDown, RefreshCw, Globe, AlertTriangle,
+  Search, Filter, ArrowUpDown, RefreshCw, Globe, AlertTriangle, Box, Server,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -26,6 +26,35 @@ interface App {
   uptime5m: number | null
   uptime30m: number | null
   uptime24h: number | null
+  kind: 'machine' | 'container' | 'site'
+  cpuPercent: number | null
+  memoryPercent: number | null
+  memoryMb: number | null
+  image: string | null
+  statusText: string | null
+}
+
+const REFRESH_MS = 30_000
+
+const KIND_ICON = { machine: Server, container: Box, site: Globe }
+
+function formatMemory(app: App) {
+  if (app.memoryPercent !== null) return `${app.memoryPercent.toFixed(0)}%`
+  if (app.memoryMb === null) return '-'
+  return app.memoryMb >= 1024 ? `${(app.memoryMb / 1024).toFixed(1)} GB` : `${app.memoryMb.toFixed(0)} MB`
+}
+
+/** One group per machine, with the machine itself first; sites come last. */
+function groupApps(apps: App[]): [string, App[]][] {
+  const groups = new Map<string, App[]>()
+  for (const app of apps) {
+    const key = app.kind === 'site' ? 'Sites' : app.environment
+    groups.set(key, [...(groups.get(key) ?? []), app])
+  }
+  for (const list of groups.values()) {
+    list.sort((a, b) => Number(b.kind === 'machine') - Number(a.kind === 'machine') || a.name.localeCompare(b.name))
+  }
+  return [...groups].sort(([a], [b]) => Number(a === 'Sites') - Number(b === 'Sites') || a.localeCompare(b))
 }
 
 const STATUS_CONFIG: Record<AppStatus, { variant: 'success' | 'warning' | 'danger' | 'default'; label: string }> = {
@@ -44,51 +73,29 @@ export default function FleetOverview() {
   const [envFilter, setEnvFilter] = useState('all')
   const [statusFilter, setStatusFilter] = useState('all')
 
-  const fetchApps = async () => {
-    setLoading(true)
-    setError(null)
+  const fetchApps = useCallback(async (background = false) => {
+    if (!background) setLoading(true)
     try {
-      const res = await api.get('/applications')
-      const items = res.data.data || []
-      const appsWithUptime: App[] = []
-      for (const app of items) {
-        let uptime5m: number | null = null
-        let uptime30m: number | null = null
-        let uptime24h: number | null = null
-        try {
-          const [r5m, r30m, r24h] = await Promise.all([
-            api.get(`/probing/${app.id}/uptime?period=5m`),
-            api.get(`/probing/${app.id}/uptime?period=30m`),
-            api.get(`/probing/${app.id}/uptime?period=24h`),
-          ])
-          uptime5m = r5m.data.data?.uptime ?? null
-          uptime30m = r30m.data.data?.uptime ?? null
-          uptime24h = r24h.data.data?.uptime ?? null
-        } catch {}
-        appsWithUptime.push({
-          id: app.id,
-          name: app.name,
-          baseUrl: app.baseUrl,
-          environment: app.environment || 'unknown',
-          tags: app.tags || [],
-          status: app.status || 'unknown',
-          createdAt: app.createdAt,
-          uptime5m,
-          uptime30m,
-          uptime24h,
-        })
-      }
-      setApps(appsWithUptime)
+      const res = await api.get('/fleet')
+      setApps((res.data.data || []).map((app: App) => ({
+        ...app,
+        environment: app.environment || 'unknown',
+        tags: app.tags || [],
+        status: app.status || 'unknown',
+      })))
+      setError(null)
     } catch (err: any) {
       setError(err.response?.data?.message || err.message || 'Failed to fetch applications')
     } finally {
       setLoading(false)
     }
-  }
+  }, [])
 
   useEffect(() => {
     fetchApps()
-  }, [])
+    const timer = setInterval(() => fetchApps(true), REFRESH_MS)
+    return () => clearInterval(timer)
+  }, [fetchApps])
 
   const filteredApps = apps.filter((app) => {
     if (search && !app.name.toLowerCase().includes(search.toLowerCase()) &&
@@ -111,7 +118,7 @@ export default function FleetOverview() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={fetchApps}>
+          <Button variant="outline" size="sm" onClick={() => fetchApps()}>
             <RefreshCw className="h-3.5 w-3.5 mr-1.5" /> Refresh
           </Button>
           <Button onClick={() => navigate('/register')} size="sm">Register App</Button>
@@ -203,8 +210,18 @@ export default function FleetOverview() {
           )}
         </div>
       ) : (
+        <div className="space-y-8">
+        {groupApps(filteredApps).map(([group, members]) => (
+        <section key={group} className="space-y-3">
+          <h2 className="flex items-baseline gap-2 text-lg font-semibold">
+            {group}
+            <span className="text-sm font-normal text-muted-foreground">
+              {members.filter((a) => a.status === 'active').length} of {members.length} up
+            </span>
+          </h2>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {filteredApps.map((app) => {
+          {members.map((app) => {
+            const KindIcon = KIND_ICON[app.kind]
             const statusCfg = STATUS_CONFIG[app.status] || STATUS_CONFIG.unknown
             return (
               <Card
@@ -217,8 +234,8 @@ export default function FleetOverview() {
                     <div className="min-w-0">
                       <CardTitle className="text-base truncate">{app.name}</CardTitle>
                       <CardDescription className="flex items-center gap-1.5 mt-0.5">
-                        <Globe className="h-3 w-3" />
-                        <span className="truncate">{app.environment}</span>
+                        <KindIcon className="h-3 w-3 shrink-0" />
+                        <span className="truncate">{app.statusText || app.kind}</span>
                       </CardDescription>
                     </div>
                     <Badge variant={statusCfg.variant}>{statusCfg.label}</Badge>
@@ -239,7 +256,16 @@ export default function FleetOverview() {
                       <div className="text-muted-foreground">24h</div>
                     </div>
                   </div>
-                  {app.tags.length > 0 && (
+                  {app.kind !== 'site' && (
+                    <div className="flex justify-between border-t pt-2 text-xs text-muted-foreground">
+                      <span>CPU {app.cpuPercent !== null ? `${app.cpuPercent.toFixed(1)}%` : '-'}</span>
+                      <span>Memory {formatMemory(app)}</span>
+                    </div>
+                  )}
+                  {app.image && (
+                    <p className="truncate text-xs text-muted-foreground" title={app.image}>{app.image}</p>
+                  )}
+                  {app.kind === 'site' && app.tags.length > 0 && (
                     <div className="flex flex-wrap gap-1 pt-1">
                       {app.tags.map((tag) => (
                         <Badge key={tag} variant="outline" className="text-[10px] px-1.5 py-0">
@@ -252,6 +278,9 @@ export default function FleetOverview() {
               </Card>
             )
           })}
+        </div>
+        </section>
+        ))}
         </div>
       )}
     </div>

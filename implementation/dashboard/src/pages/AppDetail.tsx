@@ -121,7 +121,7 @@ export default function AppDetail() {
       return
     }
     fetchMetrics()
-    metricsIntervalRef.current = setInterval(fetchMetrics, 1000)
+    metricsIntervalRef.current = setInterval(fetchMetrics, 15000)
     return () => {
       if (metricsIntervalRef.current) clearInterval(metricsIntervalRef.current)
     }
@@ -212,6 +212,7 @@ export default function AppDetail() {
   }
 
   const statusVariant = app.status === 'active' ? 'success' : app.status === 'degraded' ? 'warning' : app.status === 'down' ? 'danger' : 'default'
+  const reportedByPulse = !/^https?:/i.test(app.baseUrl)
   const healthUrl = `${app.baseUrl.replace(/\/$/, '')}/${app.healthPath.replace(/^\//, '')}`
 
   return (
@@ -225,7 +226,7 @@ export default function AppDetail() {
               <Badge variant="outline">{app.environment}</Badge>
             </div>
             <div className="flex items-center gap-2 mt-1 text-sm text-muted-foreground">
-              <a
+              {reportedByPulse ? <span>Reported by Pulse</span> : <a
                 href={healthUrl}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -234,7 +235,7 @@ export default function AppDetail() {
                 <Globe className="h-3.5 w-3.5" />
                 {healthUrl}
                 <ExternalLink className="h-3 w-3" />
-              </a>
+              </a>}
             </div>
           </div>
         </div>
@@ -242,10 +243,10 @@ export default function AppDetail() {
           <Button variant="outline" size="sm" onClick={fetchApp}>
             <RefreshCw className="h-3.5 w-3.5 mr-1.5" /> Refresh
           </Button>
-          <Button size="sm" onClick={handleProbeNow} disabled={probeRunning}>
+          {!reportedByPulse && <Button size="sm" onClick={handleProbeNow} disabled={probeRunning}>
             <Play className="h-3.5 w-3.5 mr-1.5" />
             {probeRunning ? 'Probing...' : 'Probe Now'}
-          </Button>
+          </Button>}
         </div>
       </div>
 
@@ -279,7 +280,7 @@ export default function AppDetail() {
               <CardContent>
                 <div className="flex items-center gap-2">
                   <Globe className="h-5 w-5 text-muted-foreground shrink-0" />
-                  <code className="text-xs break-all">{app.healthPath}</code>
+                  <code className="text-xs break-all">{reportedByPulse ? app.baseUrl : app.healthPath}</code>
                 </div>
               </CardContent>
             </Card>
@@ -378,7 +379,7 @@ export default function AppDetail() {
                   const sorted = [...Object.entries(grouped)].sort((a, b) => a[0].localeCompare(b[0]))
                   return sorted.map(([name, points]) => {
                     const chartData = points.sort((a, b) => new Date(a.time).getTime() - new Date(b.time).getTime())
-                    const unit = name === 'cpu_usage_percent' || name === 'memory_usage_percent' ? '%' : name === 'probe_latency_ms' ? 'ms' : ''
+                    const unit = name === 'cpu_usage_percent' || name === 'memory_usage_percent' || name === 'container_cpu_percent' ? '%' : name === 'container_memory_mb' ? 'MB' : name === 'probe_latency_ms' ? 'ms' : ''
                     return (
                       <div key={name} className="mb-6">
                         <h4 className="text-sm font-medium mb-2 capitalize">{name.replace(/_/g, ' ')}{unit && <span className="text-muted-foreground"> ({unit})</span>}</h4>
